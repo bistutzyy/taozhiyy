@@ -217,7 +217,26 @@ func migrateAll(db *sql.DB) error {
 	if err := ensureColumn(db, "ai_fixed_answers", "normalized_question", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
+	if err := hideFriendProbeMessages(db); err != nil {
+		return err
+	}
 	return migrateOwnerVideos(db)
+}
+
+func hideFriendProbeMessages(db *sql.DB) error {
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, err := db.Exec(
+		`UPDATE guestbook_messages
+		 SET status = 'deleted', updated_at = ?
+		 WHERE channel = 'friends'
+		   AND status != 'deleted'
+		   AND (
+		     id IN (91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101)
+		     OR parent_id IN (91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101)
+		   )`,
+		now,
+	)
+	return err
 }
 
 func ensureColumn(db *sql.DB, table, column, colDef string) error {

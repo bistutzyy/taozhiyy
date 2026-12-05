@@ -159,6 +159,34 @@ func findMailTo(messages []outboundMail, to string) (outboundMail, bool) {
 	return outboundMail{}, false
 }
 
+func TestHideFriendProbeMessages(t *testing.T) {
+	withGuestbookTestDB(t, func() {
+		now := time.Now().UTC().Format(time.RFC3339)
+		if _, err := db.Exec(
+			`INSERT INTO guestbook_messages
+			 (id, nickname, channel, content, ip_hash, status, created_at, updated_at)
+			 VALUES (91, 'artprobeF', 'friends', 'probe-friends-2', 'hash', 'visible', ?, ?),
+			        (89, '阿', 'friends', '真实友链申请', 'hash', 'visible', ?, ?)`,
+			now, now, now, now,
+		); err != nil {
+			t.Fatalf("seed messages: %v", err)
+		}
+		if err := hideFriendProbeMessages(db); err != nil {
+			t.Fatal(err)
+		}
+		var probeStatus, realStatus string
+		if err := db.QueryRow(`SELECT status FROM guestbook_messages WHERE id = 91`).Scan(&probeStatus); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QueryRow(`SELECT status FROM guestbook_messages WHERE id = 89`).Scan(&realStatus); err != nil {
+			t.Fatal(err)
+		}
+		if probeStatus != "deleted" || realStatus != "visible" {
+			t.Fatalf("probe=%s real=%s", probeStatus, realStatus)
+		}
+	})
+}
+
 func TestGuestbookCreateAllowsVisitorTopLevelMessagesWithRequiredFields(t *testing.T) {
 	cases := []struct {
 		name string
