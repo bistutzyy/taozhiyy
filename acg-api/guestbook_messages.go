@@ -104,6 +104,10 @@ func mainGuestbookPostsDisabled() bool {
 	return !guestbookEnvEnabled(os.Getenv("GUESTBOOK_MAIN_POSTS_ENABLED"))
 }
 
+func friendsGuestbookPostsDisabled() bool {
+	return !guestbookEnvEnabled(os.Getenv("FRIENDS_POSTS_ENABLED"))
+}
+
 func guestbookEnvEnabled(raw string) bool {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "1", "true", "yes", "on", "enabled":
@@ -316,6 +320,10 @@ func guestbookCreateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if channel == guestbookChannelMain && mainGuestbookPostsDisabled() {
 		writeGuestbookErr(w, http.StatusServiceUnavailable, "GUESTBOOK_DISABLED", "留言区暂时维护中，已暂停提交。")
+		return
+	}
+	if channel == guestbookChannelLink && friendsGuestbookPostsDisabled() {
+		writeGuestbookErr(w, http.StatusServiceUnavailable, "FRIENDS_POSTING_CLOSED", "友链留言暂时关闭，已暂停提交。")
 		return
 	}
 	content := strings.TrimSpace(body.Content)
