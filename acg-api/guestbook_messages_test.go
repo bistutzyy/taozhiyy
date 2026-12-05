@@ -32,6 +32,7 @@ func openGuestbookMessageTestDB(t *testing.T) *sql.DB {
 func withGuestbookTestDB(t *testing.T, fn func()) {
 	t.Helper()
 	t.Setenv("GUESTBOOK_MAIN_POSTS_ENABLED", "1")
+	t.Setenv("FRIENDS_POSTS_ENABLED", "1")
 	prev := db
 	db = openGuestbookMessageTestDB(t)
 	t.Cleanup(func() { db = prev })
@@ -214,6 +215,30 @@ func TestGuestbookCreateBlocksMainGuestbookWhenDisabled(t *testing.T) {
 		}
 		if count := guestbookMessageCount(t); count != 0 {
 			t.Fatalf("disabled main guestbook post should not be stored, found %d rows", count)
+		}
+	})
+}
+
+func TestFriendsPostsBlockedWhenDisabled(t *testing.T) {
+	withGuestbookTestDB(t, func() {
+		t.Setenv("FRIENDS_POSTS_ENABLED", "0")
+
+		rr := postGuestbookMessageWithSession(
+			t,
+			`{"nickname":"probe","content":"probe-friends","channel":"friends","contactEmail":"probe@example.com"}`,
+			"127.0.0.1:3456",
+			"",
+		)
+
+		if rr.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 when friends posts are disabled, got %d body=%s", rr.Code, rr.Body.String())
+		}
+		payload := decodeJSONMap(t, rr)
+		if payload["error"] != "FRIENDS_POSTING_CLOSED" {
+			t.Fatalf("expected FRIENDS_POSTING_CLOSED, got %#v", payload["error"])
+		}
+		if count := guestbookMessageCount(t); count != 0 {
+			t.Fatalf("disabled friends post should not be stored, found %d rows", count)
 		}
 	})
 }

@@ -22,6 +22,8 @@ import {
 } from "./friendsApplicationThreads";
 
 const FRIENDS_CHANNEL = "friends";
+const FRIENDS_POSTING_DISABLED = true;
+const FRIENDS_POSTING_CLOSED_MESSAGE = "友链留言暂时关闭，已暂停提交。";
 const FRIENDS_COMMENT_FETCH_SIZE = 50;
 const FRIENDS_COMMENT_PAGE = 6;
 const FRIEND_COMMENT_MAX_LENGTH = 500;
@@ -197,6 +199,10 @@ const FriendsApplicationBoard = () => {
 
   const onSubmit = async (event) => {
     event.preventDefault();
+    if (FRIENDS_POSTING_DISABLED) {
+      setError(FRIENDS_POSTING_CLOSED_MESSAGE);
+      return;
+    }
     const draft = buildFriendsApplicationPayload({
       user,
       nickname,
@@ -245,6 +251,10 @@ const FriendsApplicationBoard = () => {
   };
 
   const onReplySubmit = async (parentId) => {
+    if (FRIENDS_POSTING_DISABLED) {
+      setError(FRIENDS_POSTING_CLOSED_MESSAGE);
+      return;
+    }
     if (!user) {
       setError("请先登录后再回复这条留言。");
       return;
@@ -331,9 +341,11 @@ const FriendsApplicationBoard = () => {
             <div className="mb-4">
               <div className="friends-comment-form-note mb-3 flex flex-col gap-3 rounded-[16px] border border-dashed border-[#D8E9F8] bg-white/65 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm leading-7 text-[#6B7280]">
-                  {user
-                    ? `当前以 ${displayName} 身份登录，友链留言仍需要填写公开昵称和私密邮箱。`
-                    : "不用登录账号也可以发友链，但必须填写公开昵称和邮箱；邮箱只用于收到回复通知。"}
+                  {FRIENDS_POSTING_DISABLED
+                    ? FRIENDS_POSTING_CLOSED_MESSAGE
+                    : user
+                      ? `当前以 ${displayName} 身份登录，友链留言仍需要填写公开昵称和私密邮箱。`
+                      : "不用登录账号也可以发友链，但必须填写公开昵称和邮箱；邮箱只用于收到回复通知。"}
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -346,7 +358,7 @@ const FriendsApplicationBoard = () => {
                     onChange={(event) => setNickname(event.target.value)}
                     maxLength={12}
                     required
-                    disabled={submitting}
+                    disabled={FRIENDS_POSTING_DISABLED || submitting}
                     placeholder="怎么称呼你"
                     className="min-h-[42px] w-full rounded-[16px] border border-[#CFE6F7] bg-white/60 px-4 py-2.5 text-sm text-[#2B2B2B] outline-none transition placeholder:text-[#9AA4B2] focus:border-[#74C0FC] focus:bg-white/80 disabled:cursor-not-allowed disabled:opacity-70"
                   />
@@ -363,7 +375,7 @@ const FriendsApplicationBoard = () => {
                     onChange={(event) => setContactEmail(event.target.value)}
                     maxLength={120}
                     required
-                    disabled={submitting}
+                    disabled={FRIENDS_POSTING_DISABLED || submitting}
                     placeholder="you@example.com"
                     className="min-h-[42px] w-full rounded-[16px] border border-[#CFE6F7] bg-white/60 px-4 py-2.5 text-sm text-[#2B2B2B] outline-none transition placeholder:text-[#9AA4B2] focus:border-[#74C0FC] focus:bg-white/80 disabled:cursor-not-allowed disabled:opacity-70"
                   />
@@ -377,8 +389,12 @@ const FriendsApplicationBoard = () => {
               maxLength={FRIEND_COMMENT_MAX_LENGTH}
               rows={4}
               required
-              disabled={submitting}
-              placeholder={FRIEND_COMMENT_PLACEHOLDER}
+              disabled={FRIENDS_POSTING_DISABLED || submitting}
+              placeholder={
+                FRIENDS_POSTING_DISABLED
+                  ? FRIENDS_POSTING_CLOSED_MESSAGE
+                  : FRIEND_COMMENT_PLACEHOLDER
+              }
               className="min-h-[116px] w-full resize-y rounded-[18px] border border-[#CFE6F7] bg-white/58 px-4 py-3 text-base leading-relaxed text-[#2B2B2B] outline-none transition placeholder:text-[#9AA4B2] focus:border-[#74C0FC] focus:bg-white/78 disabled:cursor-not-allowed disabled:opacity-70"
             />
 
@@ -388,15 +404,22 @@ const FriendsApplicationBoard = () => {
               </p>
               <div className="friends-comment-editor-toolbar flex flex-wrap items-center gap-3">
                 <div className="friends-comment-emoji">
-                  <EmojiPicker disabled={submitting} onPick={onPickCommentEmoji} />
+                  <EmojiPicker
+                    disabled={FRIENDS_POSTING_DISABLED || submitting}
+                    onPick={onPickCommentEmoji}
+                  />
                 </div>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={FRIENDS_POSTING_DISABLED || submitting}
                   className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full border border-[#74C0FC] bg-[#74C0FC] px-5 py-2.5 text-sm font-bold text-white shadow-[0_10px_24px_rgba(116,192,252,0.28)] transition hover:border-[#FF8FAB] hover:bg-[#FF8FAB] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <FiSend className="h-4 w-4" aria-hidden />
-                  {submitting ? "提交中..." : "评论"}
+                  {FRIENDS_POSTING_DISABLED
+                    ? "暂停提交"
+                    : submitting
+                      ? "提交中..."
+                      : "评论"}
                 </button>
               </div>
             </div>
@@ -478,18 +501,20 @@ const FriendsApplicationBoard = () => {
                         {isExpanded ? "收起" : `回复 ${item.replyCount}`}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setReplyTargetId((current) =>
-                          current === item.id ? null : item.id,
-                        )
-                      }
-                      className="inline-flex min-h-[32px] items-center justify-center rounded-full border border-white/70 bg-white/68 px-3 py-1 text-xs font-semibold text-[#5F80C8] transition hover:border-[#74C0FC]"
-                      aria-label="回复这条留言"
-                    >
-                      <FiCornerUpLeft className="h-3.5 w-3.5" aria-hidden />
-                    </button>
+                    {!FRIENDS_POSTING_DISABLED && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReplyTargetId((current) =>
+                            current === item.id ? null : item.id,
+                          )
+                        }
+                        className="inline-flex min-h-[32px] items-center justify-center rounded-full border border-white/70 bg-white/68 px-3 py-1 text-xs font-semibold text-[#5F80C8] transition hover:border-[#74C0FC]"
+                        aria-label="回复这条留言"
+                      >
+                        <FiCornerUpLeft className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -589,21 +614,23 @@ const FriendsApplicationBoard = () => {
                                   </span>
                                   <span>{roleLabel(reply)}</span>
                                 </p>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setReplyTargetId((current) =>
-                                      current === reply.id ? null : reply.id,
-                                    )
-                                  }
-                                  className="friends-comment-actions inline-flex min-h-[30px] shrink-0 items-center justify-center rounded-full border border-white/70 bg-white/70 px-2.5 py-1 text-xs font-semibold text-[#5F80C8] transition hover:border-[#74C0FC]"
-                                  aria-label="回复这条留言"
-                                >
-                                  <FiCornerUpLeft
-                                    className="h-3.5 w-3.5"
-                                    aria-hidden
-                                  />
-                                </button>
+                                {!FRIENDS_POSTING_DISABLED && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setReplyTargetId((current) =>
+                                        current === reply.id ? null : reply.id,
+                                      )
+                                    }
+                                    className="friends-comment-actions inline-flex min-h-[30px] shrink-0 items-center justify-center rounded-full border border-white/70 bg-white/70 px-2.5 py-1 text-xs font-semibold text-[#5F80C8] transition hover:border-[#74C0FC]"
+                                    aria-label="回复这条留言"
+                                  >
+                                    <FiCornerUpLeft
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden
+                                    />
+                                  </button>
+                                )}
                               </div>
                               <p className="friends-comment-content mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-[#4B5563]">
                                 {reply.content}

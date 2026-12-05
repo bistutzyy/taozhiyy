@@ -104,3 +104,11 @@ test("mixes friend comment cards across a palette that does not repeat every col
   assert.doesNotMatch(source, /tone === "login"/);
   assert.doesNotMatch(source, /tone === "admin"/);
 });
+
+test("temporarily closes new friends comments and replies", () => {
+  const source = readSource("components/FriendsApplicationBoard.jsx");
+
+  assert.match(source, /FRIENDS_POSTING_DISABLED\s*=\s*true/);
+  assert.match(source, /友链留言暂时关闭，已暂停提交。/);
+  assert.match(source, /\{!FRIENDS_POSTING_DISABLED && \(/);
+});
