@@ -13,6 +13,8 @@
   var IMAGE_ERROR_MSG = "生图暂时失败了，请稍后再试～";
   var NOT_CONFIGURED_MSG =
     "小精灵还在沉睡中～站长配置 DeepSeek API Key 后就能聊天啦";
+  var IMAGE_POSTS_DISABLED = true;
+  var IMAGE_CLOSED_MSG = "生图暂时关闭，已暂停提交。";
   var IMAGE_NOT_CONFIGURED_MSG =
     "生图还没配置 Agnes API Key，站长配好后就能用了。";
 
@@ -655,6 +657,7 @@
     ui.modeChat.type = "button";
     ui.modeImage = el("button", "blog-ai-mode-tab", "生图");
     ui.modeImage.type = "button";
+    if (IMAGE_POSTS_DISABLED) ui.modeImage.disabled = true;
     ui.modeTabs.appendChild(ui.modeChat);
     ui.modeTabs.appendChild(ui.modeImage);
     aside.appendChild(ui.modeTabs);
@@ -764,6 +767,10 @@
     });
 
     ui.modeImage.addEventListener("click", function () {
+      if (IMAGE_POSTS_DISABLED) {
+        appendMsg(ui.messages, "system", IMAGE_CLOSED_MSG);
+        return;
+      }
       setMode("image");
       if (ui.messages && !ui.messages.querySelector(".bai-image-intro")) {
         var intro = appendMsg(
@@ -1111,6 +1118,10 @@
     if (state.sending || state.authModalOpen) return;
     var text = (input.value || "").trim();
     if (!text) return;
+    if (IMAGE_POSTS_DISABLED) {
+      appendMsg(ui.messages, "system", IMAGE_CLOSED_MSG);
+      return;
+    }
     if (!state.isLogin) {
       appendMsg(ui.messages, "system", "请先登录后再生图，避免额度被刷爆。");
       openAuthModal("login");
@@ -1149,6 +1160,10 @@
         applyImageQuota(d);
         updateQuotaLabel();
 
+        if (d.error === "IMAGE_POSTING_CLOSED") {
+          appendMsg(ui.messages, "system", d.message || IMAGE_CLOSED_MSG);
+          return;
+        }
         if (d.error === "IMAGE_NOT_CONFIGURED" || d.imageEnabled === false) {
           appendMsg(ui.messages, "system", d.message || IMAGE_NOT_CONFIGURED_MSG);
           return;

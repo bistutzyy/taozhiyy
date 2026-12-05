@@ -91,8 +91,9 @@ func aiImageHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out := chatQuotaJSON(snap)
-		out["imageEnabled"] = configured
-		out["canGenerate"] = loggedIn && configured && (id.Unlimited || snap.Remaining > 0)
+		out["imageEnabled"] = configured && !aiImagePostsDisabled()
+		out["imagePaused"] = aiImagePostsDisabled()
+		out["canGenerate"] = loggedIn && configured && !aiImagePostsDisabled() && (id.Unlimited || snap.Remaining > 0)
 		out["model"] = aiImageModel()
 		out["promptExtend"] = false
 		out["userId"] = userID
@@ -109,6 +110,15 @@ func aiImageHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAIImagePost(w http.ResponseWriter, r *http.Request, id chatIdentity, userID int64, loggedIn, configured bool) {
+	if aiImagePostsDisabled() {
+		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]any{
+			"error":        "IMAGE_POSTING_CLOSED",
+			"message":      "生图暂时关闭，已暂停提交。",
+			"imageEnabled": false,
+			"imagePaused":  true,
+		})
+		return
+	}
 	if !loggedIn {
 		writeJSONStatus(w, http.StatusUnauthorized, map[string]any{
 			"error":   "LOGIN_REQUIRED",
@@ -325,6 +335,10 @@ func resolveAIImageIdentity(r *http.Request) (chatIdentity, int64, bool) {
 
 func aiImageConfigured() bool {
 	return agnesImageAPIKey() != "" || dashScopeImageAPIKey() != ""
+}
+
+func aiImagePostsDisabled() bool {
+	return !guestbookEnvEnabled(env("AI_IMAGE_POSTS_ENABLED", ""))
 }
 
 func agnesImageAPIKey() string {

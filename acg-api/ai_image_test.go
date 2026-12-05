@@ -70,6 +70,29 @@ func withAIImageDownloader(t *testing.T, downloader aiImageDownloader, fn func()
 	fn()
 }
 
+func TestAIImagePostClosedWhenDisabled(t *testing.T) {
+	withOwnerControllerTestDB(t, func() {
+		t.Setenv("AI_IMAGE_POSTS_ENABLED", "0")
+		t.Setenv("AGNES_API_KEY", "agnes-test")
+		userID := seedOwnerControllerUser(t, "artist@example.com", false)
+		token := seedOwnerControllerSession(t, userID, false)
+		req := httptest.NewRequest(http.MethodPost, "/api/ai/image", bytes.NewBufferString(`{"prompt":"a cat"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token})
+		rr := httptest.NewRecorder()
+
+		aiImageHandler(rr, req)
+
+		if rr.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 when image posts are disabled, got %d body=%s", rr.Code, rr.Body.String())
+		}
+		payload := decodeOwnerJSONMap(t, rr)
+		if payload["error"] != "IMAGE_POSTING_CLOSED" {
+			t.Fatalf("expected IMAGE_POSTING_CLOSED, got %#v", payload["error"])
+		}
+	})
+}
+
 func TestAIImageStatusForAnonymous(t *testing.T) {
 	withOwnerControllerTestDB(t, func() {
 		t.Setenv("DASHSCOPE_API_KEY", "sk-test")

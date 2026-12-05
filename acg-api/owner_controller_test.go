@@ -35,6 +35,7 @@ func openOwnerControllerTestDB(t *testing.T) *sql.DB {
 
 func withOwnerControllerTestDB(t *testing.T, fn func()) {
 	t.Helper()
+	t.Setenv("AI_IMAGE_POSTS_ENABLED", "1")
 	prev := db
 	db = openOwnerControllerTestDB(t)
 	t.Cleanup(func() { db = prev })
