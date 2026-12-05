@@ -99,6 +99,15 @@ func aiImageHandler(w http.ResponseWriter, r *http.Request) {
 		out["userId"] = userID
 		writeJSON(w, out)
 	case http.MethodPost:
+		if aiImagePostsDisabled() {
+			writeJSONStatus(w, http.StatusServiceUnavailable, map[string]any{
+				"error":        "IMAGE_POSTING_CLOSED",
+				"message":      "生图暂时关闭，已暂停提交。",
+				"imageEnabled": false,
+				"imagePaused":  true,
+			})
+			return
+		}
 		if !allowAPIPost(aiImagePostLimiter, r) {
 			writeAPIRateLimited(w)
 			return
